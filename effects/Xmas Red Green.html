@@ -1,0 +1,166 @@
+﻿<head>
+<title>Xmas Red and Green</title>
+<meta description="Heavy red and green Christmas: candy cane, bulbs, twinkle tree, wreath, plaid, chase lights, ribbon wave, snowfall" />
+<meta publisher="Custom" />
+<meta property="mode" label="Mode" type="combobox" values="Candy Cane,Alternating Bulbs,Twinkle Tree,Wreath Spin,Plaid,Chase Lights,Ribbon Wave,Snowfall" default="Candy Cane" />
+<meta property="speed" label="Speed" type="number" min="1" max="10" default="4" />
+<meta property="stripes" label="Stripe Count" type="number" min="2" max="16" default="6" />
+<meta property="sparkle" label="White Sparkle" type="boolean" default="1" />
+<meta property="redColor" label="Red" type="color" min="0" max="360" default="#ff0000" />
+<meta property="greenColor" label="Green" type="color" min="0" max="360" default="#00ff00" />
+<meta property="accentColor" label="Accent (sparkle / snow / gold)" type="color" min="0" max="360" default="#ffffff" />
+<meta property="sparkleAmount" label="Sparkle Amount" type="number" min="0" max="100" default="40" />
+<meta property="angle" label="Stripe Angle" type="number" min="0" max="360" default="39" />
+<meta property="reverse" label="Reverse Direction" type="boolean" default="0" />
+<meta property="hardEdges" label="Hard Edges" type="boolean" default="1" />
+<meta property="accentBulbs" label="Accent Bulbs (Chase / Bulbs)" type="boolean" default="0" />
+<meta property="brightness" label="Brightness" type="number" min="10" max="100" default="100" />
+</head>
+<body style="margin:0;background:#000">
+<canvas id="exCanvas" width="320" height="200"></canvas>
+<script>
+var c = document.getElementById("exCanvas");
+var ctx = c.getContext("2d");
+var W = c.width, H = c.height;
+var t = 0;
+var flakes = [];
+for (var i = 0; i < 120; i++) flakes.push({x: Math.random()*W, y: Math.random()*H, p: Math.random()*6.28, r: 1+Math.random()*2, v: 0.5+Math.random()});
+
+function g(n, d) { var v = window[n]; return (v === undefined || v === null || v === "") ? d : v; }
+function flag(v) { return !(v === false || v === "false" || v === 0 || v === "0"); }
+function hex(h) {
+  h = String(h).replace("#", "");
+  if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  return [parseInt(h.substr(0,2),16)||0, parseInt(h.substr(2,2),16)||0, parseInt(h.substr(4,2),16)||0];
+}
+function mixc(a, b, k) {
+  var A = hex(a), B = hex(b);
+  return "rgb(" + Math.round(A[0]+(B[0]-A[0])*k) + "," + Math.round(A[1]+(B[1]-A[1])*k) + "," + Math.round(A[2]+(B[2]-A[2])*k) + ")";
+}
+
+function draw() {
+  var mode = g("mode", "Candy Cane");
+  var speed = Number(g("speed", 4)), stripes = Number(g("stripes", 6));
+  var sparkle = flag(g("sparkle", 1));
+  var red = g("redColor", "#ff0000"), green = g("greenColor", "#00ff00"), accent = g("accentColor", "#ffffff");
+  var amt = Number(g("sparkleAmount", 40));
+  var ang = Number(g("angle", 39)) * Math.PI / 180;
+  var dir = flag(g("reverse", 0)) && String(g("reverse", 0)) !== "0" ? -1 : 1;
+  var hard = flag(g("hardEdges", 1));
+  var accBulbs = flag(g("accentBulbs", 0)) && String(g("accentBulbs", 0)) !== "0";
+  var bright = Number(g("brightness", 100)) / 100;
+  if (String(g("reverse", 0)) === "0") dir = 1;
+
+  t += 0.02 * speed * dir;
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, W, H);
+
+  var sharp = hard ? 4 : 1.1;
+  function pick(v) { return Math.max(0, Math.min(1, Math.sin(v) * sharp + 0.5)); }
+  function col(k) { return hard ? (k > 0.5 ? green : red) : mixc(red, green, k); }
+
+  if (mode == "Candy Cane") {
+    var n = stripes * 3.14159 / W * 2, ca = Math.cos(ang), sa = Math.sin(ang);
+    for (var y = 0; y < H; y += 4) for (var x = 0; x < W; x += 4) {
+      ctx.fillStyle = col(pick((x * ca + y * sa) * 1.28 * n - t * 3));
+      ctx.fillRect(x, y, 4, 4);
+    }
+  } else if (mode == "Alternating Bulbs") {
+    var cols = Math.max(4, stripes * 2), size = W / cols;
+    for (var i = 0; i < cols; i++) {
+      var ph = (Math.floor(Math.abs(t) * 1.2) + i) % 2;
+      var pulse = 0.55 + 0.45 * Math.sin(t * 6 + i);
+      ctx.globalAlpha = 0.3 + 0.7 * pulse;
+      ctx.fillStyle = (accBulbs && i % 5 == 4) ? accent : (ph ? green : red);
+      ctx.fillRect(i * size, 0, size, H);
+    }
+    ctx.globalAlpha = 1;
+  } else if (mode == "Twinkle Tree") {
+    ctx.fillStyle = green; ctx.fillRect(0, 0, W, H);
+    for (var j = 0; j < 55; j++) {
+      var bx = (j * 97.3) % W, by = (j * 53.7) % H;
+      var on = Math.sin(t * 3 + j * 1.7) > 0;
+      ctx.fillStyle = on ? ((accBulbs && j % 5 == 0) ? accent : red) : "#003300";
+      ctx.beginPath(); ctx.arc(bx, by, 10, 0, 6.283); ctx.fill();
+    }
+  } else if (mode == "Wreath Spin") {
+    for (var y2 = 0; y2 < H; y2 += 4) for (var x2 = 0; x2 < W; x2 += 4) {
+      var a = Math.atan2(y2 - H / 2, x2 - W / 2);
+      ctx.fillStyle = col(pick(a * Math.max(1, stripes / 2) * 1 - t * 2));
+      ctx.fillRect(x2, y2, 4, 4);
+    }
+    // ring of berries
+    ctx.fillStyle = accent; ctx.globalAlpha = 0.0;
+    ctx.globalAlpha = 1;
+  } else if (mode == "Plaid") {
+    var s = stripes * 3.14159 / W * 2;
+    for (var y3 = 0; y3 < H; y3 += 4) for (var x3 = 0; x3 < W; x3 += 4) {
+      var kx = pick(x3 * s - t * 2) > 0.5, ky = pick(y3 * s * 1.6 + t * 2) > 0.5;
+      ctx.fillStyle = (kx === ky) ? green : red;
+      ctx.fillRect(x3, y3, 4, 4);
+    }
+    if (accBulbs) {
+      ctx.fillStyle = accent; ctx.globalAlpha = 0.5;
+      for (var l = 0; l < stripes; l++) ctx.fillRect(((l * W / stripes + t * 40) % W + W) % W, 0, 2, H);
+      ctx.globalAlpha = 1;
+    }
+  } else if (mode == "Chase Lights") {
+    var rows = 5, per = Math.max(6, stripes * 2), step = W / per;
+    ctx.fillStyle = "#050505"; ctx.fillRect(0, 0, W, H);
+    for (var r = 0; r < rows; r++) for (var q = 0; q < per + 1; q++) {
+      var idx = q - Math.floor(t * 2) + r;
+      var m = ((idx % 4) + 4) % 4;
+      var cc = (m % 2 == 0) ? red : green;
+      if (accBulbs && m == 3) cc = accent;
+      var bxp = q * step + (r % 2) * step / 2, byp = (r + 0.5) * H / rows;
+      ctx.fillStyle = cc;
+      ctx.beginPath(); ctx.arc(bxp, byp, step * 0.45, 0, 6.283); ctx.fill();
+    }
+  } else if (mode == "Ribbon Wave") {
+    var f = stripes * 3.14159 / H;
+    for (var y4 = 0; y4 < H; y4 += 4) for (var x4 = 0; x4 < W; x4 += 4) {
+      var wv = Math.sin(x4 / W * 6.283 * 1.5 + t * 2) * 25;
+      ctx.fillStyle = col(pick((y4 + wv) * f * 2 - t * 2));
+      ctx.fillRect(x4, y4, 4, 4);
+    }
+  } else if (mode == "Snowfall") {
+    var f2 = 2 * 3.14159 / W;
+    for (var y5 = 0; y5 < H; y5 += 4) for (var x5 = 0; x5 < W; x5 += 4) {
+      ctx.fillStyle = col(pick((x5 + y5 * 0.6) * f2 * 1.2 - t * 0.6));
+      ctx.fillRect(x5, y5, 4, 4);
+    }
+    var cnt = Math.round(flakes.length * Math.max(0.2, amt / 60));
+    ctx.fillStyle = accent;
+    for (var i2 = 0; i2 < cnt && i2 < flakes.length; i2++) {
+      var fl = flakes[i2];
+      fl.y += fl.v * (0.5 + speed * 0.4); fl.x += Math.sin(t + fl.p) * 0.4;
+      if (fl.y > H + 5) { fl.y = -5; fl.x = Math.random() * W; }
+      ctx.globalAlpha = 0.95;
+      ctx.beginPath(); ctx.arc(fl.x, fl.y, fl.r * 2.5, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  if (sparkle && mode != "Snowfall") {
+    var n2 = Math.round(flakes.length * amt / 100 * 1.0);
+    ctx.fillStyle = accent;
+    for (var f3 = 0; f3 < n2 && f3 < flakes.length; f3++) {
+      var s2 = flakes[f3];
+      s2.y += 0.12 * Math.abs(speed); if (s2.y > H) { s2.y = 0; s2.x = Math.random() * W; }
+      ctx.globalAlpha = Math.max(0, Math.sin(Math.abs(t) * 4 + s2.p)) * 0.9;
+      ctx.beginPath(); ctx.arc(s2.x, s2.y, s2.r * 2, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  if (bright < 1) {
+    ctx.globalAlpha = 1 - bright;
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+</script>
+</body>
